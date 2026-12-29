@@ -4,16 +4,17 @@ import 'db.dart';
 
 const navy = Color(0xFF0B3C91);
 const blue = Color(0xFF2586F5);
-const green = Color(0xFF43A047);
-const purple = Color(0xFF7E57C2);
-const orange = Color(0xFFF57C00);
+const green = Color(0xFF2E9E5B);
+const categories = {'Sac': '🎒', 'Téléphone': '📱', 'Clés': '🔑', 'Documents': '📄', 'Bijoux': '💍', 'Autre': '📦'};
 
 void main() => runApp(MaterialApp(
       title: 'Smart Lost & Found',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: navy, scaffoldBackgroundColor: const Color(0xFFF2F7FF)),
+      theme: ThemeData(colorSchemeSeed: navy, scaffoldBackgroundColor: const Color(0xFFF4F7FC)),
       home: const App(),
     ));
+
+Future<void> push(BuildContext c, Widget page) => Navigator.push(c, MaterialPageRoute(builder: (_) => page));
 
 class App extends StatefulWidget {
   const App({super.key});
@@ -22,237 +23,256 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
-  String screen = 'home';
-  void go(String s) => setState(() => screen = s);
+  int tab = 0, version = 0;
+  void refresh() => setState(() => version++);
+
+  Future<void> open(Widget page) async {
+    await push(context, page);
+    refresh();
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: screen == 'home',
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) go('home');
-      },
-      child: Scaffold(
+  Widget build(BuildContext context) => Scaffold(
         body: SafeArea(
-          child: switch (screen) {
-            'home' => Home(go: go),
-            'lost' || 'found' => Declare(key: ValueKey(screen), lost: screen == 'lost', done: () => go('home')),
-            'search' => const Search(key: ValueKey('search'), map: false),
-            'map' => const Search(key: ValueKey('map'), map: true),
-            _ => const Notifications(),
-          },
+          child: KeyedSubtree(
+            key: ValueKey('$tab-$version'),
+            child: switch (tab) { 0 => home(), 1 => Search(open: open), _ => matches() },
+          ),
         ),
         bottomNavigationBar: NavigationBar(
-          selectedIndex: screen == 'notifs' ? 1 : 0,
-          onDestinationSelected: (i) => go(i == 0 ? 'home' : 'notifs'),
+          selectedIndex: tab,
+          onDestinationSelected: (i) => setState(() => tab = i),
           destinations: const [
-            NavigationDestination(icon: Text('🏠', style: TextStyle(fontSize: 20)), label: 'Accueil'),
-            NavigationDestination(icon: Text('🔔', style: TextStyle(fontSize: 20)), label: 'Notifications'),
+            NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Accueil'),
+            NavigationDestination(icon: Icon(Icons.search_rounded), label: 'Recherche'),
+            NavigationDestination(icon: Icon(Icons.notifications_rounded), label: 'Notifications'),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class Home extends StatelessWidget {
-  final void Function(String) go;
-  const Home({super.key, required this.go});
-
-  Widget tile(String icon, String label, Color color, String target) => Expanded(
-        child: SizedBox(
-          height: 120,
-          child: Card(
-            color: color,
-            child: InkWell(
-              onTap: () => go(target),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(icon, style: const TextStyle(fontSize: 34)),
-                Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-              ]),
-            ),
-          ),
         ),
       );
 
-  @override
-  Widget build(BuildContext context) {
-    const white = TextStyle(color: Colors.white);
-    return ListView(children: [
-      Container(
-        padding: const EdgeInsets.all(28),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [navy, blue]),
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+  Widget action(String label, IconData icon, Color color, bool lost) => Expanded(
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: color,
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+          onPressed: () => open(Declare(lost: lost)),
+          child: Column(children: [Icon(icon, size: 32), const SizedBox(height: 6), Text(label)]),
         ),
-        child: const Column(children: [
-          Text('🔍', style: TextStyle(fontSize: 44)),
-          Text('Smart Lost & Found', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
-          Text('Trouvez, déclarez, retrouvez', style: white),
-        ]),
-      ),
-      Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(children: [
-          Row(children: [
-            tile('😟', 'Déclarer un objet perdu', blue, 'lost'),
-            tile('🎁', 'Déclarer un objet trouvé', green, 'found'),
+      );
+
+  Widget home() => ListView(padding: const EdgeInsets.all(16), children: [
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [navy, blue]), borderRadius: BorderRadius.circular(24)),
+          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Smart Lost & Found', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+            Text('Trouvez, déclarez, retrouvez', style: TextStyle(color: Colors.white70)),
           ]),
-          Row(children: [
-            tile('🔎', 'Rechercher un objet', purple, 'search'),
-            tile('📍', 'Voir sur la carte', orange, 'map'),
-          ]),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          action('J’ai perdu', Icons.search_off_rounded, blue, true),
+          const SizedBox(width: 12),
+          action('J’ai trouvé', Icons.volunteer_activism_rounded, green, false),
         ]),
-      ),
-      const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 16),
-        child: Text('Mes annonces', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      ),
-      FutureBuilder(
-        future: Db.search(''),
-        builder: (context, snap) {
-          final items = snap.data;
-          if (items == null) return const SizedBox();
-          if (items.isEmpty) {
-            return const Padding(padding: EdgeInsets.all(16), child: Text('Aucune annonce. Déclarez un objet pour commencer.'));
-          }
-          return Column(children: [for (final i in items) ItemCard(i)]);
-        },
-      ),
-    ]);
-  }
+        const SizedBox(height: 20),
+        const Text('Annonces récentes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        FutureBuilder(
+          future: Db.search(''),
+          builder: (_, s) => Column(children: [
+            if (s.data?.isEmpty ?? false) const Padding(padding: EdgeInsets.all(24), child: Text('Aucune annonce.')),
+            for (final i in s.data ?? <Item>[]) ItemCard(i, open: open),
+          ]),
+        ),
+      ]);
+
+  Widget matches() => FutureBuilder(
+        future: Db.matches(),
+        builder: (_, s) => ListView(padding: const EdgeInsets.all(16), children: [
+          if (s.data?.isEmpty ?? false) const Text('Aucune correspondance pour le moment.'),
+          for (final (lost, found) in s.data ?? <(Item, Item)>[]) ...[
+            Text('🔔 Correspondance : ${lost['nom']} (${lost['couleur']})', style: const TextStyle(fontWeight: FontWeight.bold)),
+            ItemCard(lost, open: open),
+            ItemCard(found, open: open),
+            const Divider(),
+          ],
+        ]),
+      );
 }
 
 class ItemCard extends StatelessWidget {
   final Item i;
-  final bool map;
-  const ItemCard(this.i, {super.key, this.map = false});
-
-  Future<void> openMap(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    var ok = false;
-    try {
-      ok = await launchUrl(Uri.parse('geo:0,0?q=${Uri.encodeComponent(i.place)}'), mode: LaunchMode.externalApplication);
-    } catch (_) {}
-    if (!ok) messenger.showSnackBar(const SnackBar(content: Text('Aucune application de cartes')));
-  }
-
+  final Future<void> Function(Widget) open;
+  const ItemCard(this.i, {super.key, required this.open});
   @override
   Widget build(BuildContext context) => Card(
         color: Colors.white,
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        margin: const EdgeInsets.symmetric(vertical: 6),
         child: ListTile(
-          title: Text('${i.name} (${i.color})'),
-          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(i.lost ? 'Perdu' : 'Trouvé', style: TextStyle(color: i.lost ? blue : green, fontWeight: FontWeight.bold)),
-            Text('${i.place}, ${i.date}'),
-            if (map) TextButton(onPressed: () => openMap(context), child: const Text('Ouvrir dans Maps')),
-          ]),
+          onTap: () => open(Details(i)),
+          leading: CircleAvatar(child: Text(categories[i['categorie']] ?? '📦')),
+          title: Text('${i['nom']} ${i['couleur']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text('${i['lieu']} • ${i['date']}'),
+          trailing: Text(i.done ? 'Rendu ✅' : i.lost ? 'Perdu' : 'Trouvé',
+              style: TextStyle(color: i.lost ? blue : green, fontWeight: FontWeight.bold)),
         ),
       );
 }
 
+class Details extends StatelessWidget {
+  final Item i;
+  const Details(this.i, {super.key});
+
+  Future<void> launch(BuildContext context, Uri uri) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!ok) messenger.showSnackBar(const SnackBar(content: Text('Aucune application disponible')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = {'categorie': 'Catégorie', 'couleur': 'Couleur', 'lieu': 'Lieu', 'date': 'Date', 'personne': 'Contact', 'tel': 'Téléphone', 'details': 'Description'};
+    final phone = i['tel'].replaceAll(RegExp(r'[^0-9+]'), '');
+    var intl = phone.replaceAll('+', '');
+    if (phone.startsWith('0')) intl = '213${phone.substring(1)}';
+    final message = 'Bonjour, je vous contacte à propos de l’objet : ${i['nom']} ${i['couleur']}.';
+    final text = Uri.encodeComponent(message);
+    return Scaffold(
+      appBar: AppBar(title: Text(i['nom']), actions: [
+        IconButton(
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () async {
+            final yes = await showDialog<bool>(
+              context: context,
+              builder: (c) => AlertDialog(title: const Text('Supprimer cette annonce ?'), actions: [
+                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Non')),
+                TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Oui')),
+              ]),
+            );
+            if (yes != true) return;
+            await Db.delete(i.id);
+            if (context.mounted) Navigator.pop(context);
+          },
+        ),
+      ]),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text(categories[i['categorie']] ?? '📦', textAlign: TextAlign.center, style: const TextStyle(fontSize: 64)),
+        for (final e in labels.entries)
+          if (i[e.key].isNotEmpty) ListTile(title: Text(e.value), subtitle: Text(i[e.key], style: const TextStyle(fontSize: 17))),
+        FilledButton.icon(
+            onPressed: () => launch(context, Uri.parse('https://wa.me/$intl?text=$text')),
+            style: FilledButton.styleFrom(backgroundColor: green),
+            icon: const Icon(Icons.chat), label: const Text('WhatsApp')),
+        FilledButton.tonalIcon(
+            onPressed: () => launch(context, Uri.parse('sms:$phone${Theme.of(context).platform == TargetPlatform.iOS ? '&' : '?'}body=$text')),
+            icon: const Icon(Icons.sms), label: const Text('SMS')),
+        OutlinedButton.icon(
+            onPressed: () => launch(context, Uri.parse('tel:$phone')),
+            icon: const Icon(Icons.call), label: const Text('Appeler')),
+        OutlinedButton.icon(
+            onPressed: () => launch(context, Uri.parse('${Theme.of(context).platform == TargetPlatform.iOS ? 'https://maps.apple.com/?q=' : 'geo:0,0?q='}${Uri.encodeComponent(i['lieu'])}')),
+            icon: const Icon(Icons.map), label: const Text('Voir sur la carte')),
+        if (!i.done)
+          TextButton(
+              onPressed: () async {
+                await Db.markDone(i.id);
+                if (context.mounted) Navigator.pop(context);
+              },
+              child: const Text('Marquer comme rendu ✅')),
+      ]),
+    );
+  }
+}
+
 class Declare extends StatefulWidget {
   final bool lost;
-  final VoidCallback done;
-  const Declare({super.key, required this.lost, required this.done});
+  const Declare({super.key, required this.lost});
   @override
   State<Declare> createState() => _DeclareState();
 }
 
 class _DeclareState extends State<Declare> {
-  static const labels = ['Objet (ex : sac à dos)', 'Couleur', 'Lieu', 'Date (JJ/MM/AAAA)'];
-  final fields = List.generate(4, (_) => TextEditingController());
+  static const labels = {'nom': 'Objet (ex : sac)', 'couleur': 'Couleur (ex : noir)', 'lieu': 'Lieu', 'date': 'Date', 'personne': 'Votre nom', 'tel': 'Téléphone', 'details': 'Description (facultatif)'};
+  final form = GlobalKey<FormState>();
+  final fields = {for (final k in labels.keys) k: TextEditingController()};
+  String category = 'Sac';
   bool saving = false;
 
-  @override
-  void dispose() {
-    for (final f in fields) {
-      f.dispose();
-    }
-    super.dispose();
+  Future<void> pickDate() async {
+    final d = await showDatePicker(context: context, initialDate: DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime.now());
+    if (d != null) fields['date']!.text = '${d.day}/${d.month}/${d.year}';
   }
 
   Future<void> publish() async {
-    setState(() => saving = true);
-    final v = [for (final f in fields) f.text.trim()];
-    await Db.add(Item(v[0], v[1], v[2], v[3], widget.lost));
-    if (mounted) widget.done();
+    if (saving || !form.currentState!.validate()) return;
+    saving = true;
+    await Db.add({for (final e in fields.entries) e.key: e.value.text.trim(), 'categorie': category}, widget.lost);
+    if (mounted) Navigator.pop(context);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final color = widget.lost ? blue : green;
-    final ready = !saving && fields.every((f) => f.text.trim().isNotEmpty);
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text(widget.lost ? 'Objet perdu' : 'Objet trouvé', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color)),
-      for (var n = 0; n < labels.length; n++)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: TextField(
-            controller: fields[n],
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(labelText: labels[n], border: const OutlineInputBorder()),
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.lost ? 'Objet perdu' : 'Objet trouvé')),
+        body: Form(
+          key: form,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(children: [
+              Wrap(spacing: 8, children: [
+                for (final c in categories.entries)
+                  ChoiceChip(label: Text('${c.value} ${c.key}'), selected: category == c.key, onSelected: (_) => setState(() => category = c.key)),
+              ]),
+              for (final e in labels.entries)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: TextFormField(
+                    controller: fields[e.key],
+                    readOnly: e.key == 'date',
+                    onTap: e.key == 'date' ? pickDate : null,
+                    keyboardType: e.key == 'tel' ? TextInputType.phone : null,
+                    maxLines: e.key == 'details' ? 3 : 1,
+                    decoration: InputDecoration(labelText: e.value, filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+                    validator: (v) => e.key != 'details' && (v ?? '').trim().isEmpty ? 'Champ obligatoire' : null,
+                  ),
+                ),
+              const SizedBox(height: 16),
+              SizedBox(width: double.infinity, child: FilledButton(onPressed: publish, child: const Text('Publier l’annonce'))),
+            ]),
           ),
         ),
-      const SizedBox(height: 16),
-      FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: color),
-        onPressed: ready ? publish : null,
-        child: const Text('Publier l’annonce'),
-      ),
-    ]);
-  }
+      );
 }
 
 class Search extends StatefulWidget {
-  final bool map;
-  const Search({super.key, required this.map});
+  final Future<void> Function(Widget) open;
+  const Search({super.key, required this.open});
   @override
   State<Search> createState() => _SearchState();
 }
 
 class _SearchState extends State<Search> {
-  Future<List<Item>> results = Db.search('');
+  String q = '';
+  bool? lost;
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: TextField(
-            onChanged: (q) => setState(() {
-              results = Db.search(q);
-            }),
-            decoration: const InputDecoration(labelText: 'Nom, couleur, lieu ou date', border: OutlineInputBorder()),
-          ),
-        ),
-        Expanded(
-          child: FutureBuilder(
-            future: results,
-            builder: (context, snap) {
-              final list = snap.data;
-              if (list == null) return const SizedBox();
-              if (list.isEmpty) return const Text('Aucun objet trouvé.');
-              return ListView(children: [for (final i in list) ItemCard(i, map: widget.map)]);
-            },
-          ),
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+        SearchBar(hintText: 'Ex : sac noir', leading: const Icon(Icons.search), onChanged: (v) => setState(() => q = v)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final (label, value) in [('Tous', null), ('Perdus', true), ('Trouvés', false)])
+            ChoiceChip(label: Text(label), selected: lost == value, onSelected: (_) => setState(() => lost = value)),
+        ]),
+        FutureBuilder(
+          future: Db.search(q, lost: lost),
+          builder: (_, s) => Column(children: [
+            if (s.data?.isEmpty ?? false) const Padding(padding: EdgeInsets.all(24), child: Text('Aucun objet trouvé.')),
+            for (final i in s.data ?? <Item>[]) ItemCard(i, open: widget.open),
+          ]),
         ),
       ]);
-}
-
-class Notifications extends StatelessWidget {
-  const Notifications({super.key});
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder(
-        future: Db.notifications(),
-        builder: (context, snap) {
-          final list = snap.data;
-          if (list == null) return const SizedBox();
-          if (list.isEmpty) return const Center(child: Text('Aucune correspondance pour le moment.'));
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            for (final m in list) Card(child: ListTile(title: Text('🔔 $m'))),
-          ]);
-        },
-      );
 }
